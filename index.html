@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#16a34a">
+  <title>Staff Attendance App</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body { background: #f0f2f5; margin: 0; padding: 15px; display: flex; justify-content: center; }
+    .card { background: #fff; width: 100%; max-width: 430px; border-radius: 16px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+    h2 { margin: 0; color: #1a202c; font-size: 20px; text-align: center; user-select: none; cursor: default; }
+    .sub { text-align: center; color: #64748b; font-size: 13px; margin: 5px 0 15px; }
+    label { font-size: 12px; font-weight: 600; color: #334155; display: block; margin-top: 10px; }
+    select, input { width: 100%; padding: 10px 12px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; background: #fff; }
+    input.emp-input { text-transform: uppercase; font-weight: 700; letter-spacing: 1px; font-size: 16px; }
+    .camera-box { position: relative; width: 100%; height: 260px; background: #000; border-radius: 12px; overflow: hidden; margin-top: 15px; display: flex; align-items: center; justify-content: center; }
+    video, canvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    canvas { display: none; }
+    .gps-badge { margin-top: 10px; padding: 8px; border-radius: 8px; font-size: 12px; text-align: center; background: #fef3c7; color: #92400e; }
+    .gps-ok { background: #dcfce7; color: #166534; }
+    .btn-row { display: flex; gap: 10px; margin-top: 15px; }
+    .btn-main { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; color: #fff; }
+    .btn-in { background: #16a34a; }
+    .btn-out { background: #dc2626; }
+    .btn-blue { background: #2563eb; width: 100%; margin-top: 14px; }
+    .btn-green { background: #16a34a; width: 100%; margin-top: 14px; }
+    .btn-gray { background: #475569; width: 100%; margin-top: 14px; }
+    .btn-retake { background: #475569; color: #fff; border: none; border-radius: 8px; margin-top: 8px; width: 100%; padding: 8px; font-size: 13px; display: none; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #msgBox { margin-top: 15px; padding: 12px; border-radius: 10px; font-size: 14px; white-space: pre-line; display: none; font-weight: 600; text-align: center; }
+    .msg-success { background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+    .msg-error { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+    .tab-bar { display: flex; gap: 6px; background: #f1f5f9; padding: 5px; border-radius: 10px; margin-bottom: 12px; }
+    .tab-btn { flex: 1; padding: 8px 4px; border: none; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; }
+    .tab-btn.active { background: #fff; color: #1e293b; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .section-box { background: #f8fafc; padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; }
+    .time-row { display: flex; gap: 10px; }
+    .time-row > div { flex: 1; }
+    .coords-info { font-size: 12px; color: #475569; margin-top: 8px; background: #fff; padding: 8px; border-radius: 8px; border: 1px dashed #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 id="headerTitle" onclick="handleSecretTap()">📍 Staff Attendance</h2>
+    <div class="sub" id="clockDisplay">Loading time...</div>
+
+    <!-- STAFF VIEW -->
+    <div id="staffView">
+      <label>Enter Employee ID</label>
+      <input type="text" id="empIdInput" class="emp-input" placeholder="e.g. EMP01" autocomplete="off">
+
+      <div class="camera-box">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+      </div>
+      <button type="button" class="btn-retake" id="retakeBtn" onclick="resetCamera()">🔄 Retake Selfie</button>
+
+      <div class="gps-badge" id="gpsStatus">📡 Fetching GPS Location...</div>
+
+      <div class="btn-row">
+        <button class="btn-main btn-in" id="btnIn" onclick="submitAttendance('IN')" disabled>📸 Check IN</button>
+        <button class="btn-main btn-out" id="btnOut" onclick="submitAttendance('OUT')" disabled>🚪 Check OUT</button>
+      </div>
+    </div>
+
+    <!-- HIDDEN ADMIN VIEW -->
+    <div id="adminView" style="display:none;">
+      <div class="tab-bar">
+        <button type="button" class="tab-btn active" id="tabEditEmp" onclick="switchAdminTab('editEmp')">✏️ Edit Staff</button>
+        <button type="button" class="tab-btn" id="tabAddEmp" onclick="switchAdminTab('addEmp')">➕ Add Staff</button>
+        <button type="button" class="tab-btn" id="tabBranch" onclick="switchAdminTab('branch')">📍 Branch GPS</button>
+      </div>
+
+      <div id="panelEditEmp" class="section-box">
+        <label>Select Employee</label>
+        <select id="editEmpSelect" onchange="loadSelectedEmpDetails()"></select>
+        <label>Employee Name</label>
+        <input type="text" id="editEmpName" placeholder="Full Name">
+        <label>Assigned Branch</label>
+        <select id="editEmpBranch"></select>
+        <div class="time-row">
+          <div><label>Shift Start</label><input type="time" id="editShiftStart"></div>
+          <div><label>Shift End</label><input type="time" id="editShiftEnd"></div>
+        </div>
+        <label>Duty Status</label>
+        <select id="editEmpStatus">
+          <option value="Active">Active (Allowed)</option>
+          <option value="Inactive">Inactive (Block - Contact HR)</option>
+        </select>
+        <button class="btn-main btn-blue" onclick="submitEditEmployee()">💾 Save Employee Changes</button>
+      </div>
+
+      <div id="panelAddEmp" class="section-box" style="display:none;">
+        <label>New Employee ID (Unique)</label>
+        <input type="text" id="newEmpId" class="emp-input" placeholder="e.g. EMP03">
+        <label>Full Name</label>
+        <input type="text" id="newEmpName" placeholder="e.g. Amit Sharma">
+        <label>Assign Branch</label>
+        <select id="newEmpBranch"></select>
+        <div class="time-row">
+          <div><label>Shift Start</label><input type="time" id="newShiftStart" value="09:00"></div>
+          <div><label>Shift End</label><input type="time" id="newShiftEnd" value="18:00"></div>
+        </div>
+        <button class="btn-main btn-green" onclick="submitAddEmployee()">➕ Add New Employee</button>
+      </div>
+
+      <div id="panelBranch" class="section-box" style="display:none;">
+        <label>Select Action</label>
+        <select id="branchActionMode" onchange="toggleBranchMode()">
+          <option value="update">Update Existing Branch GPS</option>
+          <option value="new">Add New Branch at Current GPS</option>
+        </select>
+        <div id="existingBranchWrap">
+          <label>Select Branch</label>
+          <select id="branchSelect" onchange="showSelectedBranchInfo()"></select>
+          <div class="coords-info" id="savedCoordsBox">Saved GPS: --</div>
+        </div>
+        <div id="newBranchWrap" style="display:none;">
+          <label>New Branch ID</label>
+          <input type="text" id="newBranchId" class="emp-input" placeholder="e.g. BR03">
+          <label>New Branch Name</label>
+          <input type="text" id="newBranchName" placeholder="e.g. Sector 121 Store">
+        </div>
+        <label>Allowed Radius (Meters)</label>
+        <input type="number" id="radiusInput" value="150">
+        <div class="coords-info" id="liveCoordsBox">📡 Live Phone GPS: Fetching...</div>
+        <button class="btn-main btn-blue" id="btnUpdateLoc" onclick="saveBranchGPS()" disabled>📍 Save Current GPS Location</button>
+      </div>
+
+      <button class="btn-main btn-gray" onclick="exitAdminMode()">← Exit Admin Panel</button>
+    </div>
+
+    <div id="msgBox"></div>
+  </div>
+
+  <script>
+    // YAHAN APNA GOOGLE APPS SCRIPT /exec URL PASTE KAREIN
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7K5Macq6U-6aidQL7vHmfvnn33xHazK6VBl3vhAwfdUK71FwQWVh7qlWluYe1TIcA/exec";
+
+    let currentLat = null, currentLng = null;
+    let branchesData = [], employeesData = [];
+    let verifiedAdminPin = "";
+    let tapCount = 0, tapTimer = null;
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+
+    // API Helper to communicate with Google Sheet
+    async function callBackend(bodyObj) {
+      const response = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(bodyObj)
+      });
+      return await response.json();
+    }
+
+    setInterval(() => {
+      document.getElementById('clockDisplay').innerText = new Date().toLocaleString('en-IN', {
+        weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }, 1000);
+
+    window.onload = function() {
+      startCamera();
+      fetchGPS();
+    };
+
+    async function handleSecretTap() {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+
+      if (tapCount >= 5) {
+        tapCount = 0;
+        const pin = prompt("Enter Admin PIN:");
+        if (!pin) return;
+
+        showMsg("⏳ Verifying Admin...", true);
+        try {
+          const res = await callBackend({ action: "verifyAdmin", pin });
+          if (res.success) {
+            verifiedAdminPin = pin;
+            branchesData = res.branches;
+            employeesData = res.employees;
+            populateAdminLists();
+            document.getElementById('msgBox').style.display = 'none';
+            document.getElementById('staffView').style.display = 'none';
+            document.getElementById('adminView').style.display = 'block';
+            document.getElementById('headerTitle').innerText = '⚙️ Admin Controls';
+          } else {
+            showMsg(res.message, false);
+          }
+        } catch (err) {
+          showMsg("❌ Connection Error: " + err.message, false);
+        }
+      }
+    }
+
+    function switchAdminTab(tab) {
+      document.getElementById('msgBox').style.display = 'none';
+      ['tabEditEmp', 'tabAddEmp', 'tabBranch'].forEach(id => document.getElementById(id).classList.remove('active'));
+      ['panelEditEmp', 'panelAddEmp', 'panelBranch'].forEach(id => document.getElementById(id).style.display = 'none');
+
+      if (tab === 'editEmp') {
+        document.getElementById('tabEditEmp').classList.add('active');
+        document.getElementById('panelEditEmp').style.display = 'block';
+      } else if (tab === 'addEmp') {
+        document.getElementById('tabAddEmp').classList.add('active');
+        document.getElementById('panelAddEmp').style.display = 'block';
+      } else {
+        document.getElementById('tabBranch').classList.add('active');
+        document.getElementById('panelBranch').style.display = 'block';
+      }
+    }
+
+    function exitAdminMode() {
+      verifiedAdminPin = "";
+      document.getElementById('adminView').style.display = 'none';
+      document.getElementById('staffView').style.display = 'block';
+      document.getElementById('headerTitle').innerText = '📍 Staff Attendance';
+      document.getElementById('msgBox').style.display = 'none';
+    }
+
+    function populateAdminLists() {
+      ['branchSelect', 'editEmpBranch', 'newEmpBranch'].forEach(selId => {
+        const sel = document.getElementById(selId);
+        sel.innerHTML = '';
+        branchesData.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.text = `${b.name} (${b.id})`;
+          sel.appendChild(opt);
+        });
+      });
+      showSelectedBranchInfo();
+
+      const eSel = document.getElementById('editEmpSelect');
+      eSel.innerHTML = '';
+      employeesData.forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.id;
+        opt.text = `${e.id} - ${e.name} [${e.status}]`;
+        eSel.appendChild(opt);
+      });
+      loadSelectedEmpDetails();
+    }
+
+    function loadSelectedEmpDetails() {
+      const eId = document.getElementById('editEmpSelect').value;
+      const emp = employeesData.find(x => x.id === eId);
+      if (emp) {
+        document.getElementById('editEmpName').value = emp.name;
+        document.getElementById('editEmpBranch').value = emp.branchId;
+        document.getElementById('editShiftStart').value = emp.shiftStart;
+        document.getElementById('editShiftEnd').value = emp.shiftEnd;
+        document.getElementById('editEmpStatus').value = emp.status;
+      }
+    }
+
+    async function refreshAdminData() {
+      const d = await callBackend({ action: "verifyAdmin", pin: verifiedAdminPin });
+      if (d.success) {
+        branchesData = d.branches;
+        employeesData = d.employees;
+        populateAdminLists();
+      }
+    }
+
+    async function submitAddEmployee() {
+      const payload = {
+        adminPin: verifiedAdminPin,
+        empId: document.getElementById('newEmpId').value.trim(),
+        name: document.getElementById('newEmpName').value.trim(),
+        branchId: document.getElementById('newEmpBranch').value,
+        shiftStart: document.getElementById('newShiftStart').value,
+        shiftEnd: document.getElementById('newShiftEnd').value
+      };
+      showMsg("⏳ Employee add ho raha hai...", true);
+      const res = await callBackend({ action: "addNewEmployee", payload });
+      showMsg(res.message, res.success);
+      if (res.success) {
+        document.getElementById('newEmpId').value = "";
+        document.getElementById('newEmpName').value = "";
+        refreshAdminData();
+      }
+    }
+
+    async function submitEditEmployee() {
+      const payload = {
+        adminPin: verifiedAdminPin,
+        empId: document.getElementById('editEmpSelect').value,
+        name: document.getElementById('editEmpName').value.trim(),
+        branchId: document.getElementById('editEmpBranch').value,
+        shiftStart: document.getElementById('editShiftStart').value,
+        shiftEnd: document.getElementById('editShiftEnd').value,
+        status: document.getElementById('editEmpStatus').value
+      };
+      showMsg("⏳ Changes save ho rahe hain...", true);
+      const res = await callBackend({ action: "updateEmployeeDetails", payload });
+      showMsg(res.message, res.success);
+      if (res.success) refreshAdminData();
+    }
+
+    function toggleBranchMode() {
+      const isNew = document.getElementById('branchActionMode').value === 'new';
+      document.getElementById('existingBranchWrap').style.display = isNew ? 'none' : 'block';
+      document.getElementById('newBranchWrap').style.display = isNew ? 'block' : 'none';
+      if (isNew) document.getElementById('radiusInput').value = 150;
+      else showSelectedBranchInfo();
+    }
+
+    function showSelectedBranchInfo() {
+      const bId = document.getElementById('branchSelect').value;
+      const b = branchesData.find(x => x.id === bId);
+      if (b) {
+        document.getElementById('savedCoordsBox').innerText = `Saved GPS: ${b.lat}, ${b.lng} (Radius: ${b.radius}m)`;
+        document.getElementById('radiusInput').value = b.radius;
+      }
+    }
+
+    async function saveBranchGPS() {
+      if (!currentLat || !currentLng) return showMsg("⚠️ GPS lock hone ka wait karein.", false);
+      const isNew = document.getElementById('branchActionMode').value === 'new';
+      const payload = {
+        adminPin: verifiedAdminPin,
+        isNew,
+        branchId: isNew ? document.getElementById('newBranchId').value.trim() : document.getElementById('branchSelect').value,
+        branchName: isNew ? document.getElementById('newBranchName').value.trim() : "",
+        lat: currentLat,
+        lng: currentLng,
+        radius: document.getElementById('radiusInput').value
+      };
+      showMsg("⏳ Branch GPS save ho rahi hai...", true);
+      const res = await callBackend({ action: "saveBranchLocation", payload });
+      showMsg(res.message, res.success);
+      if (res.success) {
+        document.getElementById('newBranchId').value = "";
+        document.getElementById('newBranchName').value = "";
+        refreshAdminData();
+      }
+    }
+
+    function startCamera() {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+        .then(stream => { video.srcObject = stream; })
+        .catch(() => showMsg("❌ Camera permission allow karein.", false));
+    }
+
+    function fetchGPS() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.watchPosition(
+        pos => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          const acc = Math.round(pos.coords.accuracy);
+
+          const badge = document.getElementById('gpsStatus');
+          badge.innerText = `✅ GPS Locked (Accuracy: ${acc}m)`;
+          badge.classList.add('gps-ok');
+
+          document.getElementById('liveCoordsBox').innerText = 
+            `✅ Live Phone GPS: ${currentLat.toFixed(6)}, ${currentLng.toFixed(6)}`;
+
+          document.getElementById('btnIn').disabled = false;
+          document.getElementById('btnOut').disabled = false;
+          document.getElementById('btnUpdateLoc').disabled = false;
+        },
+        () => {
+          document.getElementById('gpsStatus').innerText = "❌ Phone ki Location ON karein!";
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    }
+
+    function resetCamera() {
+      canvas.style.display = 'none';
+      video.style.display = 'block';
+      document.getElementById('retakeBtn').style.display = 'none';
+    }
+
+    async function submitAttendance(punchType) {
+      const empId = document.getElementById('empIdInput').value.trim();
+      if (!empId) return showMsg("⚠️ Apni Employee ID daalein.", false);
+      if (!currentLat || !currentLng) return showMsg("⚠️ GPS location lock nahi hui hai.", false);
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+
+      video.style.display = 'none';
+      canvas.style.display = 'block';
+      document.getElementById('retakeBtn').style.display = 'block';
+
+      document.getElementById('btnIn').disabled = true;
+      document.getElementById('btnOut').disabled = true;
+      showMsg("⏳ Verify ho raha hai...", true);
+
+      try {
+        const res = await callBackend({
+          action: "markAttendance",
+          payload: { empId, punchType, lat: currentLat, lng: currentLng, imageBase64 }
+        });
+        showMsg(res.message, res.success);
+        if (res.success) document.getElementById('empIdInput').value = "";
+      } catch (err) {
+        showMsg("❌ Server Error: " + err.message, false);
+      } finally {
+        document.getElementById('btnIn').disabled = false;
+        document.getElementById('btnOut').disabled = false;
+      }
+    }
+
+    function showMsg(text, isSuccess) {
+      const box = document.getElementById('msgBox');
+      box.style.display = 'block';
+      box.className = isSuccess ? 'msg-success' : 'msg-error';
+      box.innerText = text;
+    }
+  </script>
+</body>
+</html>
