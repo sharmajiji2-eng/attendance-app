@@ -4,12 +4,41 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#16a34a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Staff Attendance App</title>
   <link rel="manifest" href="manifest.json">
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
     body { background: #f0f2f5; margin: 0; padding: 15px; display: flex; justify-content: center; }
     .card { background: #fff; width: 100%; max-width: 430px; border-radius: 16px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+    
+    /* Install Banner (Android & iPhone) */
+    .install-banner {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+    }
+    .install-banner span { font-size: 13px; font-weight: 600; line-height: 1.35; }
+    .btn-install-now {
+      background: #fff;
+      color: #1d4ed8;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     h2 { margin: 0; color: #1a202c; font-size: 20px; text-align: center; user-select: none; cursor: default; }
     .sub { text-align: center; color: #64748b; font-size: 13px; margin: 5px 0 15px; }
     label { font-size: 12px; font-weight: 600; color: #334155; display: block; margin-top: 10px; }
@@ -43,6 +72,12 @@
 </head>
 <body>
   <div class="card">
+    <!-- Smart Install Banner (Sirf tab dikhega jab app install na ho) -->
+    <div class="install-banner" id="installBanner">
+      <span id="installText">📲 Attendance App apne phone mein install karein</span>
+      <button type="button" class="btn-install-now" id="installBtn">Install App</button>
+    </div>
+
     <h2 id="headerTitle" onclick="handleSecretTap()">📍 Staff Attendance</h2>
     <div class="sub" id="clockDisplay">Loading time...</div>
 
@@ -137,8 +172,49 @@
 
   <script>
     // YAHAN APNA GOOGLE APPS SCRIPT /exec URL PASTE KAREIN
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7K5Macq6U-6aidQL7vHmfvnn33xHazK6VBl3vhAwfdUK71FwQWVh7qlWluYe1TIcA/exec";
+    const SCRIPT_URL = "YAHAN_APNA_APPS_SCRIPT_EXEC_URL_PASTE_KAREIN";
 
+    // Service Worker & Smart Install Prompt (Android + iPhone)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    const installBanner = document.getElementById('installBanner');
+    const installBtn = document.getElementById('installBtn');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+    if (!isStandalone) {
+      if (isIOS) {
+        // iPhone Safari ke liye instruction banner
+        document.getElementById('installText').innerHTML = "📲 Install karne ke liye neeche <b>Share (⬆️)</b> dabayein aur <b>'Add to Home Screen'</b> chunein";
+        installBtn.style.display = 'none';
+        installBanner.style.display = 'flex';
+      } else {
+        // Android Chrome ke liye direct Install button
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          installBanner.style.display = 'flex';
+        });
+      }
+    }
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') installBanner.style.display = 'none';
+      deferredPrompt = null;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBanner.style.display = 'none';
+      deferredPrompt = null;
+    });
+
+    // Main Attendance App Logic
     let currentLat = null, currentLng = null;
     let branchesData = [], employeesData = [];
     let verifiedAdminPin = "";
@@ -146,7 +222,6 @@
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
 
-    // API Helper to communicate with Google Sheet
     async function callBackend(bodyObj) {
       const response = await fetch(SCRIPT_URL, {
         method: "POST",
