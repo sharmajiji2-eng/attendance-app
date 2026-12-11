@@ -477,20 +477,19 @@
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 3000); // Max 3 sec wait
         const geoRes = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${currentLat}&lon=${currentLng}&zoom=16`,
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${currentLat}&longitude=${currentLng}&localityLanguage=en`,
           { signal: controller.signal }
         );
         clearTimeout(timeoutId);
         if (geoRes.ok) {
           const geoData = await geoRes.json();
-          const addr = geoData.address || {};
           const parts = [
-            addr.suburb || addr.neighbourhood || addr.industrial || addr.road,
-            addr.city_district || addr.city || addr.town || addr.county,
-            addr.state
+            geoData.locality,
+            geoData.city || geoData.principalSubdivision
           ].filter(Boolean);
-          if (parts.length > 0) {
-            areaName = parts.slice(0, 3).join(', ');
+          const uniqueParts = [...new Set(parts)];
+          if (uniqueParts.length > 0) {
+            areaName = uniqueParts.join(', ');
           }
         }
       } catch (e) {
@@ -522,7 +521,7 @@
       ctx.fillText(`🕒 ${nowStamp}`, 12, boxY + (lineHeight * 2));
 
       ctx.fillStyle = '#86efac';
-      ctx.fillText(`📍 ${areaName}`, 12, boxY + (lineHeight * 3), canvas.width - 24);
+      ctx.fillText(`📍 ${areaName} (${currentLat.toFixed(5)}, ${currentLng.toFixed(5)})`, 12, boxY + (lineHeight * 3), canvas.width - 24);
 
       const imageBase64 = canvas.toDataURL('image/jpeg', 0.75);
 
