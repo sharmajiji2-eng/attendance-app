@@ -460,13 +460,71 @@
       if (!empId) return showMsg("⚠️ Apni Employee ID daalein.", false);
       if (!currentLat || !currentLng) return showMsg("⚠️ GPS location lock nahi hui hai.", false);
 
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
+
+      // 1. Selfie mirror fix karke draw karein
+      ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+      ctx.restore();
+
+      // 2. Live GPS se Area/Location ka naam nikalen (Free OpenStreetMap)
+      let areaName = `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000); // Max 3 sec wait
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${currentLat}&lon=${currentLng}&zoom=16`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeoutId);
+        if (geoRes.ok) {
+          const geoData = await geoRes.json();
+          const addr = geoData.address || {};
+          const parts = [
+            addr.suburb || addr.neighbourhood || addr.industrial || addr.road,
+            addr.city_district || addr.city || addr.town || addr.county,
+            addr.state
+          ].filter(Boolean);
+          if (parts.length > 0) {
+            areaName = parts.slice(0, 3).join(', ');
+          }
+        }
+      } catch (e) {
+        // Network slow hone par Lat/Long hi rahega
+      }
+
+      // 3. Date, Time aur Area Name Stamp draw karein
+      const nowStamp = new Date().toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+      });
+      const empLine = `ID: ${empId.toUpperCase()}  |  ${punchType === 'IN' ? 'CHECK IN' : 'CHECK OUT'}`;
+
+      const fontSize = Math.max(12, Math.round(canvas.width * 0.03));
+      const lineHeight = Math.round(fontSize * 1.45);
+      const boxHeight = (lineHeight * 3) + 18;
+      const boxY = canvas.height - boxHeight;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(0, boxY, canvas.width, boxHeight);
+
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(empLine, 12, boxY + lineHeight);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`🕒 ${nowStamp}`, 12, boxY + (lineHeight * 2));
+
+      ctx.fillStyle = '#86efac';
+      ctx.fillText(`📍 ${areaName}`, 12, boxY + (lineHeight * 3), canvas.width - 24);
+
+      const imageBase64 = canvas.toDataURL('image/jpeg', 0.75);
 
       video.style.display = 'none';
       canvas.style.display = 'block';
