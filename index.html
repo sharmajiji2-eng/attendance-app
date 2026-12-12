@@ -9,16 +9,14 @@
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; display: flex; justify-content: center; padding: 14px; }
-    .card { width: 100%; max-width: 430px; background: #ffffff; border-radius: 18px; padding: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); position: relative; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .admin-btn { background: #1e293b; color: #facc15; border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    h2 { margin: 0; font-size: 20px; text-align: center; flex: 1; }
+    .card { width: 100%; max-width: 430px; background: #ffffff; border-radius: 18px; padding: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+    h2 { margin: 0; font-size: 20px; text-align: center; cursor: pointer; user-select: none; }
     .clock { text-align: center; font-size: 13px; color: #475569; margin: 4px 0 14px; font-weight: 600; }
-    label { font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 5px; }
-    input[type="text"], input[type="password"], input[type="date"], select {
-      width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; font-weight: 600; outline: none;
+    label { font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px; }
+    input[type="text"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], select {
+      width: 100%; padding: 10px 11px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 14px; font-weight: 600; outline: none; background: #fff;
     }
-    input[type="text"]:focus { border-color: #2563eb; }
+    input:focus, select:focus { border-color: #2563eb; }
     .cam-box { margin-top: 12px; position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #0f172a; aspect-ratio: 4/3; }
     video, canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
     video { transform: scaleX(-1); }
@@ -35,11 +33,18 @@
     .msg-box { display: none; margin-top: 12px; padding: 11px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
     .msg-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .msg-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    /* Admin Tabs */
+    .tab-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 12px; }
+    .tab-btn { padding: 8px 4px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: #0f172a; color: #facc15; border-color: #0f172a; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .form-group { margin-bottom: 8px; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2 id="secretTitle" onclick="handleSecretTap()" style="cursor:pointer; user-select:none;">📍 Staff Attendance</h2>
+    <h2 id="secretTitle" onclick="handleSecretTap()">📍 Staff Attendance</h2>
     <div class="clock" id="liveClock">Loading time...</div>
 
     <label for="empIdInput">Enter Employee ID</label>
@@ -62,39 +67,129 @@
   </div>
 
   <!-- ADMIN CONTROL PANEL MODAL -->
-  <div id="adminModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.8); z-index:9999; overflow-y:auto; padding:14px;">
-    <div style="background:#fff; max-width:440px; margin:16px auto; border-radius:16px; padding:18px;">
+  <div id="adminModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:9999; overflow-y:auto; padding:12px;">
+    <div style="background:#fff; max-width:450px; margin:12px auto; border-radius:16px; padding:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
-        <h3 style="margin:0; font-size:17px; color:#0f172a;">🔐 Admin Control Panel</h3>
-        <button onclick="document.getElementById('adminModal').style.display='none'" style="background:#ef4444; color:#fff; border:none; border-radius:7px; padding:5px 10px; font-weight:700; cursor:pointer;">✕</button>
+        <h3 style="margin:0; font-size:16px; color:#0f172a;">🔐 Admin Control Panel</h3>
+        <button onclick="exitAndLockAdmin()" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:700; cursor:pointer;">🔒 Exit / Lock</button>
       </div>
 
-      <!-- PIN Login -->
+      <!-- PIN Login Box (No PIN hint) -->
       <div id="adminLoginBox" style="margin-top:14px;">
         <label>Admin PIN</label>
-        <input type="password" id="adminPinInput" placeholder="Enter PIN (Default: 1234)" style="margin-bottom:10px;" />
+        <input type="password" id="adminPinInput" placeholder="Enter Admin PIN" autocomplete="off" style="margin-bottom:10px;" />
         <button onclick="loginAdminPanel()" id="adminLoginBtn" style="width:100%; padding:11px; background:#0f172a; color:#fff; border:none; border-radius:9px; font-weight:700; cursor:pointer;">Unlock Admin Panel</button>
       </div>
 
       <!-- Admin Dashboard -->
-      <div id="adminDashboard" style="display:none; margin-top:14px;">
-        <!-- Manual / Backdated / WO -->
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:16px;">
-          <h4 style="margin:0 0 10px; font-size:14px; color:#0f172a;">➕ Backdated / Manual / WO Entry</h4>
-          <input type="text" id="manEmpId" placeholder="Employee ID (e.g. M250235)" style="margin-bottom:8px; font-size:14px; padding:9px;" />
-          <input type="date" id="manDate" style="margin-bottom:8px; font-size:14px; padding:9px;" />
-          <select id="manStatus" style="margin-bottom:10px; font-size:14px; padding:9px;">
-            <option value="P">P (Present - On Time)</option>
-            <option value="L">L (Late Present)</option>
-            <option value="WO">WO (Weekly Off)</option>
-          </select>
-          <button onclick="submitManualFromApp()" id="manSaveBtn" style="width:100%; padding:10px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Save Attendance</button>
-          <div id="manMsg" style="font-size:12px; font-weight:700; margin-top:8px; text-align:center;"></div>
+      <div id="adminDashboard" style="display:none; margin-top:12px;">
+        <div class="tab-bar">
+          <button class="tab-btn active" id="tabBtn_att" onclick="switchAdminTab('att')">➕ Entry/WO</button>
+          <button class="tab-btn" id="tabBtn_staff" onclick="switchAdminTab('staff')">👥 Staff</button>
+          <button class="tab-btn" id="tabBtn_branch" onclick="switchAdminTab('branch')">🏢 Branch/GPS</button>
+          <button class="tab-btn" id="tabBtn_pin" onclick="switchAdminTab('pin')">🔑 PIN</button>
         </div>
 
-        <!-- Staff Active / Inactive + Remark -->
-        <h4 style="margin:0 0 8px; font-size:14px; color:#0f172a;">👥 Staff Status & Remark</h4>
-        <div id="adminEmpList" style="max-height:310px; overflow-y:auto;"></div>
+        <!-- TAB 1: MANUAL / BACKDATED / WO -->
+        <div id="tab_att">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px;">
+            <h4 style="margin:0 0 10px; font-size:14px;">➕ Backdated / Manual / WO Entry</h4>
+            <div class="form-group">
+              <label>Employee ID</label>
+              <input type="text" id="manEmpId" placeholder="e.g. M250235" />
+            </div>
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="manDate" />
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="manStatus">
+                <option value="P">P (Present - On Time)</option>
+                <option value="L">L (Late Present)</option>
+                <option value="WO">WO (Weekly Off)</option>
+              </select>
+            </div>
+            <button onclick="submitManualFromApp()" id="manSaveBtn" style="width:100%; padding:10px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Save Attendance</button>
+            <div id="manMsg" style="font-size:12px; font-weight:700; margin-top:8px; text-align:center;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ADD / EDIT EMPLOYEE & STATUS/REMARK -->
+        <div id="tab_staff" style="display:none;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h4 style="margin:0; font-size:14px;" id="empFormTitle">➕ Add / Edit Employee</h4>
+              <button onclick="clearEmpForm()" style="background:#e2e8f0; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:700; cursor:pointer;">+ New</button>
+            </div>
+            <div class="grid-2">
+              <div><label>Emp ID *</label><input type="text" id="fEmpId" placeholder="M250235" /></div>
+              <div><label>Name *</label><input type="text" id="fEmpName" placeholder="Full Name" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Branch ID *</label><input type="text" id="fEmpBranch" placeholder="WNA" /></div>
+              <div><label>Designation</label><input type="text" id="fEmpDesig" placeholder="FE / Sorter" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Shift Start</label><input type="time" id="fShiftStart" value="09:30" /></div>
+              <div><label>Shift End</label><input type="time" id="fShiftEnd" value="18:30" /></div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label>Status</label>
+                <select id="fEmpStatus" onchange="onEmpStatusChange()">
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+              <div><label>Remark (If Inactive)</label><input type="text" id="fEmpRemark" placeholder="Left on 4th Dec 2026" /></div>
+            </div>
+            <button onclick="saveEmployeeForm()" id="empSaveBtn" style="width:100%; padding:10px; background:#2563eb; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Save Employee Details</button>
+          </div>
+
+          <h4 style="margin:0 0 6px; font-size:13px;">Tap "Edit" on any staff to update details:</h4>
+          <div id="adminEmpList" style="max-height:240px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- TAB 3: CREATE / EDIT BRANCH & GPS LOCATION -->
+        <div id="tab_branch" style="display:none;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:12px;">
+            <h4 style="margin:0 0 8px; font-size:14px;">🏢 Create / Update Branch GPS</h4>
+            <div class="grid-2">
+              <div><label>Branch ID *</label><input type="text" id="bId" placeholder="e.g. WNA" /></div>
+              <div><label>Branch Name</label><input type="text" id="bName" placeholder="Noida Sec-49" /></div>
+            </div>
+            <div class="grid-2">
+              <div><label>Latitude *</label><input type="text" id="bLat" placeholder="28.562421" /></div>
+              <div><label>Longitude *</label><input type="text" id="bLng" placeholder="77.372799" /></div>
+            </div>
+            <div class="form-group">
+              <label>Allowed Radius (Meters)</label>
+              <input type="number" id="bRadius" value="100" />
+            </div>
+            <button onclick="fillCurrentGpsForBranch()" style="width:100%; padding:9px; margin-bottom:8px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">📍 Fetch My Current GPS Location</button>
+            <button onclick="saveBranchForm()" id="branchSaveBtn" style="width:100%; padding:10px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Save Branch Location</button>
+          </div>
+
+          <h4 style="margin:0 0 6px; font-size:13px;">Existing Branches (Tap to Edit):</h4>
+          <div id="adminBranchList" style="max-height:190px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- TAB 4: CHANGE ADMIN PIN -->
+        <div id="tab_pin" style="display:none;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px;">
+            <h4 style="margin:0 0 10px; font-size:14px;">🔑 Change Admin PIN</h4>
+            <div class="form-group">
+              <label>Current PIN</label>
+              <input type="password" id="oldPinInput" placeholder="Enter current PIN" />
+            </div>
+            <div class="form-group">
+              <label>New PIN (Min 4 digits)</label>
+              <input type="password" id="newPinInput" placeholder="Enter new PIN" />
+            </div>
+            <button onclick="submitChangePin()" id="pinSaveBtn" style="width:100%; padding:10px; background:#0f172a; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Update Admin PIN</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -107,8 +202,9 @@
     let currentLat = null;
     let currentLng = null;
     let verifiedAdminPin = "";
+    let cachedEmployees = [];
+    let cachedBranches = [];
 
-    // Live Clock
     function updateClock() {
       const now = new Date();
       document.getElementById('liveClock').innerText = now.toLocaleString('en-IN', {
@@ -119,7 +215,6 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // Camera Init
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
@@ -130,7 +225,6 @@
     }
     startCamera();
 
-    // GPS Tracking
     function startGPS() {
       const gpsEl = document.getElementById('gpsStatus');
       if (!navigator.geolocation) {
@@ -191,14 +285,12 @@
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
 
-      // 1. Selfie mirror fix
       ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      // 2. Live GPS se Area Name nikalen
       let areaName = `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
       try {
         const controller = new AbortController();
@@ -216,7 +308,6 @@
         }
       } catch (e) {}
 
-      // 3. Date, Time aur Area + Lat/Long Stamp
       const nowStamp = new Date().toLocaleString('en-IN', {
         day: '2-digit', month: 'short', year: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
@@ -265,7 +356,9 @@
       }
     }
 
-    // ADMIN FUNCTIONS (Secret 5-Tap Trigger)
+    // ==========================================
+    // SECRET 5-TAP & ADMIN PANEL CONTROLS
+    // ==========================================
     let titleTapCount = 0;
     let titleTapTimer = null;
 
@@ -280,19 +373,37 @@
       }
     }
 
+    function exitAndLockAdmin() {
+      verifiedAdminPin = "";
+      document.getElementById('adminPinInput').value = "";
+      document.getElementById('adminDashboard').style.display = 'none';
+      document.getElementById('adminLoginBox').style.display = 'block';
+      document.getElementById('adminModal').style.display = 'none';
+    }
+
+    function switchAdminTab(tabKey) {
+      ['att', 'staff', 'branch', 'pin'].forEach(k => {
+        document.getElementById('tab_' + k).style.display = (k === tabKey) ? 'block' : 'none';
+        document.getElementById('tabBtn_' + k).classList.toggle('active', k === tabKey);
+      });
+    }
+
     async function loginAdminPanel() {
       const pin = document.getElementById('adminPinInput').value.trim();
-      if (!pin) return alert("PIN daalein");
+      if (!pin) return alert("Admin PIN daalein");
       const btn = document.getElementById('adminLoginBtn');
       btn.disabled = true;
-      btn.innerText = "Checking...";
+      btn.innerText = "Verifying...";
       try {
         const res = await callBackend({ action: "adminLogin", payload: { pin } });
         if (!res.success) return alert(res.message);
         verifiedAdminPin = pin;
+        cachedEmployees = res.employees || [];
+        cachedBranches = res.branches || [];
         document.getElementById('adminLoginBox').style.display = 'none';
         document.getElementById('adminDashboard').style.display = 'block';
-        renderAdminEmployees(res.employees || []);
+        renderAdminEmployees();
+        renderAdminBranches();
       } catch (e) {
         alert("Connection error");
       } finally {
@@ -301,51 +412,161 @@
       }
     }
 
-    function renderAdminEmployees(list) {
+    async function refreshAdminLists() {
+      const res = await callBackend({ action: "getAdminData", payload: { pin: verifiedAdminPin } });
+      if (res.success) {
+        cachedEmployees = res.employees || [];
+        cachedBranches = res.branches || [];
+        renderAdminEmployees();
+        renderAdminBranches();
+      }
+    }
+
+    // STAFF ADD / EDIT
+    function renderAdminEmployees() {
       const container = document.getElementById('adminEmpList');
-      container.innerHTML = list.map(emp => {
+      container.innerHTML = cachedEmployees.map((emp, idx) => {
         const isActive = emp.status.toLowerCase() === 'active';
         return `
-          <div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px; margin-bottom:8px; background:${isActive ? '#fff' : '#fef2f2'};">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div>
-                <strong style="font-size:14px;">${emp.name}</strong> <span style="font-size:12px; color:#64748b;">(${emp.empId})</span><br>
-                <span style="font-size:11px; color:#475569;">${emp.designation || 'Staff'} • ${emp.branch}</span>
-                ${emp.remark ? `<div style="font-size:11px; color:#b91c1c; margin-top:3px; font-weight:600;">📝 ${emp.remark}</div>` : ''}
-              </div>
-              <button onclick="toggleEmpStatus('${emp.empId}', '${emp.name.replace(/'/g, "\\'")}', '${isActive ? 'Inactive' : 'Active'}')"
-                style="padding:7px 10px; border:none; border-radius:7px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; background:${isActive ? '#dc2626' : '#16a34a'}; color:#fff;">
-                ${isActive ? 'Make Inactive' : 'Make Active'}
-              </button>
+          <div style="border:1px solid #e2e8f0; border-radius:9px; padding:9px; margin-bottom:7px; background:${isActive ? '#fff' : '#fef2f2'}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <strong style="font-size:13px;">${emp.name}</strong> <span style="font-size:11px; color:#64748b;">(${emp.empId})</span><br>
+              <span style="font-size:11px; color:#475569;">${emp.designation || 'Staff'} • ${emp.branch} • ${emp.shiftStart}-${emp.shiftEnd}</span>
+              ${emp.remark ? `<div style="font-size:11px; color:#b91c1c; font-weight:600;">📝 ${emp.remark}</div>` : ''}
             </div>
+            <button onclick="loadEmpForEdit(${idx})" style="padding:6px 10px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">✏️ Edit</button>
           </div>
         `;
       }).join('');
     }
 
-    async function toggleEmpStatus(empId, empName, nextStatus) {
-      let remark = "";
-      if (nextStatus === "Inactive") {
-        const reason = prompt(`⚠️ ${empName} ko Inactive karne ka Remark / Last Date likhein:\n(Example: Left on 4th Dec 2026)`);
-        if (reason === null) return;
-        if (!reason.trim()) return alert("Inactive karne ke liye Remark likhna zaroori hai!");
-        remark = reason.trim();
-      } else {
-        if (!confirm(`${empName} ko dobara Active karna hai?`)) return;
-        remark = "";
-      }
+    function loadEmpForEdit(idx) {
+      const emp = cachedEmployees[idx];
+      if (!emp) return;
+      document.getElementById('empFormTitle').innerText = `✏️ Editing: ${emp.empId}`;
+      document.getElementById('fEmpId').value = emp.empId;
+      document.getElementById('fEmpName').value = emp.name;
+      document.getElementById('fEmpBranch').value = emp.branch;
+      document.getElementById('fEmpDesig').value = emp.designation;
+      document.getElementById('fShiftStart').value = emp.shiftStart || "09:30";
+      document.getElementById('fShiftEnd').value = emp.shiftEnd || "18:30";
+      document.getElementById('fEmpStatus').value = emp.status;
+      document.getElementById('fEmpRemark').value = emp.remark || "";
+      document.getElementById('tab_staff').scrollIntoView({ behavior: 'smooth' });
+    }
 
-      const res = await callBackend({
-        action: "updateEmployeeStatus",
-        payload: { pin: verifiedAdminPin, empId, status: nextStatus, remark }
-      });
-      alert(res.message);
-      if (res.success) {
-        const refresh = await callBackend({ action: "getEmployees", payload: { pin: verifiedAdminPin } });
-        if (refresh.success) renderAdminEmployees(refresh.employees);
+    function clearEmpForm() {
+      document.getElementById('empFormTitle').innerText = "➕ Add New Employee";
+      document.getElementById('fEmpId').value = "";
+      document.getElementById('fEmpName').value = "";
+      document.getElementById('fEmpBranch').value = "";
+      document.getElementById('fEmpDesig').value = "";
+      document.getElementById('fShiftStart').value = "09:30";
+      document.getElementById('fShiftEnd').value = "18:30";
+      document.getElementById('fEmpStatus').value = "Active";
+      document.getElementById('fEmpRemark').value = "";
+    }
+
+    function onEmpStatusChange() {
+      const st = document.getElementById('fEmpStatus').value;
+      if (st === "Inactive" && !document.getElementById('fEmpRemark').value.trim()) {
+        const reason = prompt("⚠️ Inactive karne ka Remark / Last Date likhein:\n(Example: Left on 4th Dec 2026)");
+        if (reason) document.getElementById('fEmpRemark').value = reason.trim();
       }
     }
 
+    async function saveEmployeeForm() {
+      const status = document.getElementById('fEmpStatus').value;
+      const remark = document.getElementById('fEmpRemark').value.trim();
+      if (status === "Inactive" && !remark) {
+        return alert("⚠️ Employee ko Inactive karne ke liye Remark likhna zaroori hai!");
+      }
+
+      const btn = document.getElementById('empSaveBtn');
+      btn.disabled = true;
+      btn.innerText = "Saving...";
+      try {
+        const res = await callBackend({
+          action: "saveEmployee",
+          payload: {
+            pin: verifiedAdminPin,
+            empId: document.getElementById('fEmpId').value,
+            name: document.getElementById('fEmpName').value,
+            branch: document.getElementById('fEmpBranch').value,
+            designation: document.getElementById('fEmpDesig').value,
+            shiftStart: document.getElementById('fShiftStart').value,
+            shiftEnd: document.getElementById('fShiftEnd').value,
+            status: status,
+            remark: remark
+          }
+        });
+        alert(res.message);
+        if (res.success) {
+          clearEmpForm();
+          await refreshAdminLists();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Save Employee Details";
+      }
+    }
+
+    // BRANCH & GPS
+    function renderAdminBranches() {
+      const container = document.getElementById('adminBranchList');
+      container.innerHTML = cachedBranches.map((b, idx) => `
+        <div style="border:1px solid #e2e8f0; border-radius:9px; padding:9px; margin-bottom:7px; background:#fff; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong style="font-size:13px;">${b.branchId}</strong> - <span style="font-size:12px;">${b.branchName}</span><br>
+            <span style="font-size:11px; color:#475569;">📍 ${b.lat}, ${b.lng} (${b.radius}m)</span>
+          </div>
+          <button onclick="loadBranchForEdit(${idx})" style="padding:6px 10px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">✏️ Edit</button>
+        </div>
+      `).join('');
+    }
+
+    function loadBranchForEdit(idx) {
+      const b = cachedBranches[idx];
+      if (!b) return;
+      document.getElementById('bId').value = b.branchId;
+      document.getElementById('bName').value = b.branchName;
+      document.getElementById('bLat').value = b.lat;
+      document.getElementById('bLng').value = b.lng;
+      document.getElementById('bRadius').value = b.radius;
+    }
+
+    function fillCurrentGpsForBranch() {
+      if (!currentLat || !currentLng) return alert("⚠️ GPS abhi lock nahi hua hai. Thoda wait karein.");
+      document.getElementById('bLat').value = currentLat.toFixed(6);
+      document.getElementById('bLng').value = currentLng.toFixed(6);
+      alert(`✅ Current GPS Coordinates fill ho gaye:\n${currentLat.toFixed(6)}, ${currentLng.toFixed(6)}`);
+    }
+
+    async function saveBranchForm() {
+      const btn = document.getElementById('branchSaveBtn');
+      btn.disabled = true;
+      btn.innerText = "Saving...";
+      try {
+        const res = await callBackend({
+          action: "saveBranch",
+          payload: {
+            pin: verifiedAdminPin,
+            branchId: document.getElementById('bId').value,
+            branchName: document.getElementById('bName').value,
+            lat: document.getElementById('bLat').value,
+            lng: document.getElementById('bLng').value,
+            radius: document.getElementById('bRadius').value
+          }
+        });
+        alert(res.message);
+        if (res.success) await refreshAdminLists();
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Save Branch Location";
+      }
+    }
+
+    // MANUAL / WO ENTRY
     async function submitManualFromApp() {
       const empId = document.getElementById('manEmpId').value.trim();
       const dateStr = document.getElementById('manDate').value;
@@ -376,6 +597,32 @@
         msg.innerText = "❌ Error saving entry.";
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    // CHANGE ADMIN PIN
+    async function submitChangePin() {
+      const oldPin = document.getElementById('oldPinInput').value.trim();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      if (!oldPin || !newPin) return alert("Purana aur naya PIN dono bharein.");
+
+      const btn = document.getElementById('pinSaveBtn');
+      btn.disabled = true;
+      btn.innerText = "Updating...";
+      try {
+        const res = await callBackend({
+          action: "changeAdminPin",
+          payload: { pin: verifiedAdminPin, oldPin, newPin }
+        });
+        alert(res.message);
+        if (res.success) {
+          verifiedAdminPin = newPin;
+          document.getElementById('oldPinInput').value = "";
+          document.getElementById('newPinInput').value = "";
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Update Admin PIN";
       }
     }
   </script>
