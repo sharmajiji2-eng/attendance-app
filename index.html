@@ -90,10 +90,10 @@
           <button class="tab-btn" id="tabBtn_pin" onclick="switchAdminTab('pin')">🔑 PIN</button>
         </div>
 
-        <!-- TAB 1: MANUAL / BACKDATED / WO -->
+        <!-- TAB 1: MANUAL / BACKDATED / WO + BULK CSV UPLOAD -->
         <div id="tab_att">
           <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px;">
-            <h4 style="margin:0 0 10px; font-size:14px;">➕ Backdated / Manual / WO Entry</h4>
+            <h4 style="margin:0 0 10px; font-size:14px;">➕ Single Backdated / Manual / WO Entry</h4>
             <div class="form-group">
               <label>Employee ID</label>
               <input type="text" id="manEmpId" placeholder="e.g. M250235" />
@@ -112,6 +112,22 @@
             </div>
             <button onclick="submitManualFromApp()" id="manSaveBtn" style="width:100%; padding:10px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Save Attendance</button>
             <div id="manMsg" style="font-size:12px; font-weight:700; margin-top:8px; text-align:center;"></div>
+          </div>
+
+          <!-- BULK EXCEL / CSV UPLOAD SECTION -->
+          <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:12px; padding:12px; margin-top:12px;">
+            <h4 style="margin:0 0 6px; font-size:14px; color:#1e3a8a;">📂 Bulk Upload (Excel / CSV)</h4>
+            <p style="margin:0 0 10px; font-size:11px; color:#475569;">
+              Sample file download karein, Excel mein <b>Emp_ID, Date, Status (P/L/WO)</b> bharein aur upload karein:
+            </p>
+            <button onclick="downloadSampleAttendanceCsv()" style="width:100%; padding:9px; margin-bottom:8px; background:#1d4ed8; color:#fff; border:none; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">
+              📥 Download Sample File (Excel / CSV)
+            </button>
+            <input type="file" id="bulkCsvFile" accept=".csv,.txt" style="width:100%; font-size:12px; margin-bottom:8px;" />
+            <button onclick="uploadBulkAttendanceCsv()" id="bulkUploadBtn" style="width:100%; padding:10px; background:#0f172a; color:#facc15; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer;">
+              📤 Upload & Update Attendance
+            </button>
+            <div id="bulkMsg" style="font-size:12px; font-weight:700; margin-top:8px; white-space:pre-line;"></div>
           </div>
         </div>
 
@@ -566,7 +582,7 @@
       }
     }
 
-    // MANUAL / WO ENTRY
+    // SINGLE MANUAL / WO ENTRY
     async function submitManualFromApp() {
       const empId = document.getElementById('manEmpId').value.trim();
       const dateStr = document.getElementById('manDate').value;
@@ -598,6 +614,74 @@
       } finally {
         btn.disabled = false;
       }
+    }
+
+    // BULK SAMPLE DOWNLOAD & CSV UPLOAD
+    function downloadSampleAttendanceCsv() {
+      const sampleRows = [
+        ["Emp_ID", "Date (YYYY-MM-DD)", "Status (P/L/WO)"],
+        ["M250235", "2026-12-10", "P"],
+        ["M250672", "2026-12-10", "L"],
+        ["M250218", "2026-12-10", "WO"]
+      ];
+      const csvContent = "data:text/csv;charset=utf-8," + sampleRows.map(e => e.join(",")).join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", "attendance_bulk_sample.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function uploadBulkAttendanceCsv() {
+      const fileInput = document.getElementById('bulkCsvFile');
+      const msg = document.getElementById('bulkMsg');
+      const btn = document.getElementById('bulkUploadBtn');
+
+      if (!fileInput.files || fileInput.files.length === 0) {
+        msg.style.color = "red";
+        msg.innerText = "⚠️ Pehle filled CSV file select karein.";
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        const lines = e.target.result.split(/\r?\n/).filter(line => line.trim() !== "");
+        if (lines.length <= 1) {
+          msg.style.color = "red";
+          msg.innerText = "⚠️ File khali hai ya sirf header hai.";
+          return;
+        }
+
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, "").trim());
+          if (cols[0] && cols[1] && cols[2]) {
+            rows.push({ empId: cols[0], dateStr: cols[1], status: cols[2] });
+          }
+        }
+
+        btn.disabled = true;
+        msg.style.color = "#0f172a";
+        msg.innerText = `⏳ ${rows.length} entries upload ho rahi hain...`;
+
+        try {
+          const res = await callBackend({
+            action: "bulkManualAttendance",
+            payload: { pin: verifiedAdminPin, rows }
+          });
+          msg.style.color = res.success ? "green" : "red";
+          msg.innerText = res.message;
+          if (res.success) fileInput.value = "";
+        } catch (err) {
+          msg.style.color = "red";
+          msg.innerText = "❌ Upload error! Dobara try karein.";
+        } finally {
+          btn.disabled = false;
+        }
+      };
+      reader.readAsText(file);
     }
 
     // CHANGE ADMIN PIN
