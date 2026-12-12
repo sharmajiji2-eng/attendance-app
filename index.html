@@ -39,11 +39,7 @@
 </head>
 <body>
   <div class="card">
-    <div class="top-bar">
-      <div style="width:62px;"></div>
-      <h2>📍 Staff Attendance</h2>
-      <button class="admin-btn" onclick="openAdminModal()">⚙️ Admin</button>
-    </div>
+    <h2 id="secretTitle" onclick="handleSecretTap()" style="cursor:pointer; user-select:none;">📍 Staff Attendance</h2>
     <div class="clock" id="liveClock">Loading time...</div>
 
     <label for="empIdInput">Enter Employee ID</label>
@@ -269,9 +265,19 @@
       }
     }
 
-    // ADMIN FUNCTIONS
-    function openAdminModal() {
-      document.getElementById('adminModal').style.display = 'block';
+    // ADMIN FUNCTIONS (Secret 5-Tap Trigger)
+    let titleTapCount = 0;
+    let titleTapTimer = null;
+
+    function handleSecretTap() {
+      titleTapCount++;
+      clearTimeout(titleTapTimer);
+      if (titleTapCount >= 5) {
+        titleTapCount = 0;
+        document.getElementById('adminModal').style.display = 'block';
+      } else {
+        titleTapTimer = setTimeout(() => { titleTapCount = 0; }, 2000);
+      }
     }
 
     async function loginAdminPanel() {
